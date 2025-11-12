@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>CTE IA Connect • Live Ops</title>
+<style>
+  :root{
+    --bg:#080e14;
+    --panel:#0c131c;
+    --line:#203854;
+    --txt:#e6f2ff;
+    --txt-dim:#9bb0c3;
+    --cyan:#2ec4ff;
+    --blue:#40aaff;
+    --mint:#00cdac;
+    --lime:#25d366;
+    --amber:#ffbf00;
+    --mag:#d15dff;
+    --border:#4078b4;
+    --red:#ff5d5d;
+  }
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--txt);
+    font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial;
+    overflow:hidden;
+  }
+  .grid{
+    position:fixed; inset:0; pointer-events:none;
+    background:
+      linear-gradient(rgba(32,56,84,.12) 1px, transparent 1px) 0 0/100% 40px,
+      linear-gradient(90deg, rgba(32,56,84,.12) 1px, transparent 1px) 0 0/50px 100%;
+  }
+  header{
+    height:64px; display:flex; align-items:center; gap:18px; justify-content:space-between;
+    padding:0 18px; background:#0a121c; border-bottom:1px solid #102337;
+  }
+  header h1{font-size:20px; margin:0}
+  .sub{ color:#cfe6ff; opacity:.9; font-size:14px }
+  .conn{
+    display:flex; align-items:center; gap:10px;
+    font-weight:600; font-size:14px;
+  }
+  .conn .dot{ width:10px; height:10px; border-radius:50%; box-shadow:0 0 8px rgba(255,255,255,.35) }
+  .ok{ background:var(--lime) }
+  .off{ background:#888 }
+  .err{ background:var(--red) }
+
+  .wrap{
+    display:grid; grid-template-columns: 2fr 1fr; gap:16px;
+    height:calc(100% - 64px); padding:16px;
+  }
+  .card{
+    background:var(--panel); border:1px solid #143049; border-radius:16px;
+    box-shadow: inset 0 0 0 1px rgba(87,240,255,.06), 0 10px 24px rgba(0,0,0,.35);
+    overflow:hidden; position:relative;
+  }
+  .stage{ padding:10px; }
+  .hud{ padding:16px; display:flex; flex-direction:column; gap:12px; }
+  .hud h2{font-size:16px; margin:0 0 4px 0}
+  .kpi{
+    border:1px solid #2b557c; background:#102030; border-radius:12px;
+    padding:12px 14px;
+  }
+  .kpi .l{font-size:14px; color:var(--txt-dim)}
+  .kpi .v{font-size:30px; font-weight:700}
+  .ias{ margin-top:6px; }
+  .ia{
+    display:flex; align-items:center; justify-content:space-between;
+    gap:10px; padding:10px 12px; margin:8px 0;
+    border:1px solid #2b557c; background:#0f1c2a; border-radius:10px;
+  }
+  .badge{ display:inline-flex; align-items:center; gap:8px; font-weight:600; }
+  .foot{ position:absolute; left:14px; bottom:10px; color:var(--txt-dim); font-size:12px; }
+  .topbar{ position:absolute; left:14px; top:10px; color:#cfe6ff; font-size:14px; opacity:.9; }
+  .btn{
+    position:absolute; right:12px; top:12px;
+    height:36px; padding:0 14px; border-radius:10px; cursor:pointer;
+    border:1px solid #1a3a4d; color:#cfefff; background:linear-gradient(180deg,#0e2736,#0b1720);
+    font-weight:700; letter-spacing:.3px;
+  }
+
+  /* botão pequeno para token */
+  .smallbtn{
+    height:28px; padding:0 10px; border-radius:8px; cursor:pointer;
+    border:1px solid #1a3a4d; color:#cfefff; background:linear-gradient(180deg,#0e2736,#0b1720);
+    font-weight:700; letter-spacing:.3px;
+  }
+
+  /* SVG helpers */
+  svg{ width:100%; height:100%; display:block; }
+  .node-label{ fill:#e6f2ff; font: 600 14px/1 ui-sans-serif,system-ui,Segoe UI }
+  .node-outline{ fill:#0c131c; stroke:#5085b7; stroke-width:2; }
+  .node-glow{ filter:url(#glow) }
+  .pill{ fill:#0c131c; stroke:#5085b7; stroke-width:2; }
+  .path-glow{ stroke-linecap:round; }
+</style>
+</head>
+<body>
+  <div class="grid"></div>
+  <header>
+    <div style="display:flex; align-items:center; gap:18px;">
+      <h1>CTE IA Connect • Live Ops</h1>
+      <div class="sub" id="lastTs">Fluxo em tempo real</div>
+    </div>
+
+    <!-- bloco da direita: conexão + botão de chave -->
+    <div style="display:flex; align-items:center; gap:10px;">
+      <div class="conn" id="conn">
+        <span class="dot off" id="connDot"></span>
+        <span id="connText">conectando…</span>
+      </div>
+      <button class="smallbtn" id="keyBtn" title="Definir CONNECT_KEY">CHAVE</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <!-- ESQUERDA: DIAGRAMA -->
+    <div class="card">
+      <button class="btn" id="fsBtn">TELA CHEIA</button>
+      <div class="topbar">Entrada (ciano/azul) • Resposta (verde) • Internas/SQL (âmbar) • OpenAI (magenta)</div>
+      <div class="stage">
+        <svg viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="6" result="coloredBlur"/>
+              <feMerge>
+                <feMergeNode in="coloredBlur"/>
+                <feMergeNode in="SourceGraphic"/>
+              </feMerge>
+            </filter>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#79dfff"/>
+            </marker>
+          </defs>
+
+          <!-- NÓS -->
+          <!-- User -->
+          <g id="node-user" class="node-glow">
+            <circle cx="110" cy="338" r="38" class="node-outline"/>
+            <text x="110" y="392" text-anchor="middle" class="node-label">User</text>
+          </g>
+
+          <!-- WhatsApp (vertical pill) -->
+          <g id="node-wa" class="node-glow">
+            <rect x="184" y="238" rx="12" ry="12" width="72" height="200" class="pill"/>
+            <g transform="translate(198,255)">
+              <text class="node-label" writing-mode="tb" glyph-orientation-vertical="auto">WhatsApp</text>
+            </g>
+          </g>
+
+          <!-- WPPConnect (vertical pill) -->
+          <g id="node-wpp" class="node-glow">
+            <rect x="296" y="238" rx="12" ry="12" width="88" height="200" class="pill"/>
+            <g transform="translate(310,255)">
+              <text class="node-label" writing-mode="tb" glyph-orientation-vertical="auto">WPPConnect</text>
+            </g>
+          </g>
+
+          <!-- IAs -->
+          <g id="node-caio" class="node-glow">
+            <circle cx="520" cy="200" r="38" class="node-outline"/>
+            <text x="520" y="254" text-anchor="middle" class="node-label">Caio</text>
+          </g>
+          <g id="node-bel" class="node-glow">
+            <circle cx="520" cy="338" r="38" class="node-outline"/>
+            <text x="520" y="392" text-anchor="middle" class="node-label">Bel</text>
+          </g>
+          <g id="node-cec" class="node-glow">
+            <circle cx="520" cy="475" r="38" class="node-outline"/>
+            <text x="520" y="529" text-anchor="middle" class="node-label">Cecília</text>
+          </g>
+
+          <!-- HUB (hex) -->
+          <g id="node-cte" class="node-glow">
+            <polygon id="cteHex" class="node-outline" points="" />
+            <text id="cteLabel1" class="node-label" text-anchor="middle">CTE IA</text>
+            <text id="cteLabel2" class="node-label" text-anchor="middle" dy="18">Connect</text>
+          </g>
+
+          <!-- SQL -->
+          <g id="node-sql" class="node-glow">
+            <ellipse cx="820" cy="190" rx="90" ry="38" class="node-outline"/>
+            <text x="820" y="195" text-anchor="middle" class="node-label">MS SQL Server</text>
+          </g>
+          <!-- OpenAI -->
+          <g id="node-openai" class="node-glow">
+            <rect x="908" y="302" rx="12" ry="12" width="144" height="72" class="pill"/>
+            <text x="980" y="346" text-anchor="middle" class="node-label">OpenAI</text>
+          </g>
+
+          <!-- CONEXÕES (paths) -->
+          <g id="paths" stroke-width="3" fill="none">
+            <!-- entrada -->
+            <path id="p_user_wa"    d="M110,338 L220,338" stroke="var(--cyan)" class="path-glow"/>
+            <path id="p_wa_wpp"     d="M256,338 L340,338" stroke="var(--cyan)" class="path-glow"/>
+            <path id="p_wpp_caio"   d="M384,338 C430,338 470,260 520,200" stroke="var(--blue)" class="path-glow"/>
+            <path id="p_wpp_bel"    d="M384,338 L482,338" stroke="var(--blue)" class="path-glow"/>
+            <path id="p_wpp_cec"    d="M384,338 C430,338 470,416 520,475" stroke="var(--blue)" class="path-glow"/>
+
+            <!-- IAs -> Hub -->
+            <path id="p_caio_cte"   d="M520,200 C580,240 620,280 680,338" stroke="var(--mint)" class="path-glow"/>
+            <path id="p_bel_cte"    d="M520,338 C560,338 620,338 680,338" stroke="var(--mint)" class="path-glow"/>
+            <path id="p_cec_cte"    d="M520,475 C580,430 620,396 680,338" stroke="var(--mint)" class="path-glow"/>
+
+            <!-- Hub -> SQL/OpenAI -->
+            <path id="p_cte_sql"    d="M680,338 C730,300 770,250 820,190" stroke="var(--amber)" class="path-glow" />
+            <path id="p_cte_openai" d="M680,338 C760,338 860,338 908,338" stroke="var(--mag)" class="path-glow" />
+
+            <!-- retorno (respostas) -->
+            <path id="p_cte_caio"   d="M680,338 C620,280 580,240 520,200" stroke="var(--lime)" class="path-glow"/>
+            <path id="p_cte_bel"    d="M680,338 C620,338 560,338 520,338" stroke="var(--lime)" class="path-glow"/>
+            <path id="p_cte_cec"    d="M680,338 C620,396 580,430 520,475" stroke="var(--lime)" class="path-glow"/>
+          </g>
+
+          <!-- partículas (pulsos) movendo nos paths -->
+          <g id="particles"></g>
+        </svg>
+      </div>
+      <div class="foot">Dica: deixe em tela cheia na TV ✨</div>
+    </div>
+
+    <!-- DIREITA: HUD/KPIs -->
+    <div class="card hud" id="hud">
+      <h2>Painel • Hoje</h2>
+      <div class="kpi">
+        <div class="l">Interações do dia</div>
+        <div class="v" id="kpi-inter">—</div>
+      </div>
+      <div class="kpi">
+        <div class="l">Consultas internas (SQL)</div>
+        <div class="v" id="kpi-int">—</div>
+      </div>
+      <div class="kpi">
+        <div class="l">Consultas OpenAI</div>
+        <div class="v" id="kpi-oai">—</div>
+      </div>
+
+      <h2 style="margin-top:6px;">IAs • Status</h2>
+      <div class="ias" id="ias"></div>
+    </div>
+  </div>
+
+<script>
+  // --- geometria do hex (hub) ---
+  const hexCenter = {x:680, y:338}, r=58;
+  const hexPts = [...Array(6)].map((_,i)=>[
+    hexCenter.x + r*Math.cos((Math.PI/3)*i),
+    hexCenter.y + r*Math.sin((Math.PI/3)*i)
+  ]).map(p=>p.join(',')).join(' ');
+  const hex = document.getElementById('cteHex');
+  hex.setAttribute('points', hexPts);
+  const lbl1 = document.getElementById('cteLabel1');
+  const lbl2 = document.getElementById('cteLabel2');
+  lbl1.setAttribute('x', hexCenter.x); lbl1.setAttribute('y', hexCenter.y-6);
+  lbl2.setAttribute('x', hexCenter.x); lbl2.setAttribute('y', hexCenter.y+14);
+
+  // --- particles on paths (animated) ---
+  const pathIds = [
+    'p_user_wa','p_wa_wpp','p_wpp_caio','p_wpp_bel','p_wpp_cec',
+    'p_caio_cte','p_bel_cte','p_cec_cte','p_cte_sql','p_cte_openai',
+    'p_cte_caio','p_cte_bel','p_cte_cec'
+  ];
+  const speeds = {
+    p_user_wa:.7, p_wa_wpp:.7, p_wpp_caio:.9, p_wpp_bel:.9, p_wpp_cec:.9,
+    p_caio_cte:1.0, p_bel_cte:1.0, p_cec_cte:1.0, p_cte_sql:.9, p_cte_openai:.9,
+    p_cte_caio:.8, p_cte_bel:.8, p_cte_cec:.8
+  };
+  const particlesLayer = document.getElementById('particles');
+
+  const particles = [];
+  function addParticlesForPath(id, color, count=3, phase=0){
+    const path = document.getElementById(id);
+    const len = path.getTotalLength();
+    for(let k=0;k<count;k++){
+      const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+      c.setAttribute('r',4);
+      c.setAttribute('fill', color);
+      c.style.filter = 'url(#glow)';
+      particlesLayer.appendChild(c);
+      particles.push({c, path, len, t: (phase + k*0.18)%1, id});
+    }
+  }
+
+  const css = getComputedStyle(document.documentElement);
+  const C = n => css.getPropertyValue(n).trim();
+
+  addParticlesForPath('p_user_wa',    C('--cyan'));
+  addParticlesForPath('p_wa_wpp',     C('--cyan'),3,.25);
+  addParticlesForPath('p_wpp_caio',   C('--blue'),3,.10);
+  addParticlesForPath('p_wpp_bel',    C('--blue'),3,.20);
+  addParticlesForPath('p_wpp_cec',    C('--blue'),3,.30);
+
+  addParticlesForPath('p_caio_cte',   C('--mint'));
+  addParticlesForPath('p_bel_cte',    C('--mint'),3,.33);
+  addParticlesForPath('p_cec_cte',    C('--mint'),3,.66);
+
+  addParticlesForPath('p_cte_sql',    C('--amber'),3,.15);
+  addParticlesForPath('p_cte_openai', C('--mag'),3,.35);
+
+  addParticlesForPath('p_cte_caio',   C('--lime'),3,.55);
+  addParticlesForPath('p_cte_bel',    C('--lime'),3,.75);
+  addParticlesForPath('p_cte_cec',    C('--lime'),3,.95);
+
+  function tickParticles(){
+    for(const p of particles){
+      const v = speeds[p.id] || .8;
+      p.t = (p.t + v*0.004) % 1;
+      const d = p.len * p.t;
+      const pt = p.path.getPointAtLength(d);
+      p.c.setAttribute('cx', pt.x);
+      p.c.setAttribute('cy', pt.y);
+    }
+    requestAnimationFrame(tickParticles);
+  }
+  requestAnimationFrame(tickParticles);
+
+  // ---------------- TOKEN & LIVE DATA (CTE IA CONNECT) ----------------
+  const DEFAULT_CONNECT_KEY = '5f7d3b49-8b6c-4f52-94a2-9f1f3b7b21e1'; // pode trocar/limpar depois
+  const ORIGIN = 'LiveOpsPanel';
+
+  function getQueryParam(name){
+    return new URLSearchParams(location.search).get(name);
+  }
+  function getToken(){
+    const fromUrl = getQueryParam('key');
+    if(fromUrl){ localStorage.setItem('cte_connect_key', fromUrl); return fromUrl.trim(); }
+    const k = localStorage.getItem('cte_connect_key') || DEFAULT_CONNECT_KEY || '';
+    return (k||'').trim();
+  }
+  function setToken(v){
+    const k = String(v||'').trim();
+    if(k){ localStorage.setItem('cte_connect_key', k); }
+    else { localStorage.removeItem('cte_connect_key'); }
+    return k;
+  }
+
+  const elInter = document.getElementById('kpi-inter');
+  const elInt   = document.getElementById('kpi-int');
+  const elOAI   = document.getElementById('kpi-oai');
+  const elIAS   = document.getElementById('ias');
+  const elConnDot = document.getElementById('connDot');
+  const elConnText = document.getElementById('connText');
+  const elLastTs = document.getElementById('lastTs');
+
+  const keyBtn = document.getElementById('keyBtn');
+  keyBtn.onclick = ()=>{
+    const cur = getToken();
+    const v = prompt('Informe a CONNECT_KEY (será salva no navegador):', cur);
+    if(v !== null){
+      setToken(v);
+      refresh(); // tenta novamente já com a nova chave
+    }
+  };
+
+  const BASES = [
+    // recomendado: proxy por IIS (https seguro, sem mixed content)
+    '/connect',
+    // fallback direto na porta (pode ser bloqueado sob HTTPS)
+    (location.protocol + '//' + location.hostname + ':9000')
+  ];
+
+  function fmt(n){ return Number(n||0).toLocaleString('pt-BR'); }
+  function setConn(state, msg){
+    elConnDot.classList.remove('ok','off','err');
+    elConnDot.classList.add(state);
+    elConnText.textContent = msg;
+  }
+
+  async function fetchFirstOk(path){
+    const key = getToken();
+    for(const b of BASES){
+      try{
+        const r = await fetch(b + path, {
+          cache:'no-store',
+          headers: {
+            'X-Connect-Key': key,
+            'X-Origin': ORIGIN
+          }
+        });
+        if (r.status === 401) throw new Error('AUTH_401');
+        if (r.ok) return await r.json();
+      }catch(e){
+        // tenta o próximo base
+        if (String(e && e.message).includes('AUTH_401')) {
+          // se qualquer base retornou 401, não adianta tentar as outras
+          throw e;
+        }
+      }
+    }
+    throw new Error('NO_ENDPOINTS');
+  }
+
+  function renderIAs(list){
+    elIAS.innerHTML = '';
+    list.forEach(a=>{
+      const row = document.createElement('div');
+      row.className = 'ia';
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      const dot = document.createElement('span');
+      dot.className = 'dot ' + (a.online ? 'ok' : 'off');
+      const txt = document.createElement('span');
+      txt.textContent = a.online ? 'ONLINE' : 'OFFLINE';
+      badge.appendChild(dot); badge.appendChild(txt);
+
+      const left = document.createElement('span');
+      left.textContent = a.nome;
+
+      const right = document.createElement('span');
+      right.className = 'sub';
+      right.style.marginLeft = '8px';
+      right.textContent = `sessões: ${a.sessoesAtivas||0} • lat: ${Math.round(a.latenciaMs||0)}ms`;
+
+      const wrapRight = document.createElement('span');
+      wrapRight.appendChild(badge);
+      wrapRight.appendChild(right);
+
+      row.appendChild(left);
+      row.appendChild(wrapRight);
+      elIAS.appendChild(row);
+    });
+  }
+
+  async function refresh(){
+    try{
+      const data = await fetchFirstOk('/api/metrics');
+      setConn('ok','conectado');
+      elLastTs.textContent = 'Atualizado: ' + new Date(data.ts).toLocaleTimeString('pt-BR');
+
+      elInter.textContent = fmt(data.interacoesHoje);
+      elInt.textContent   = fmt(data.consultasInternasHoje);
+      elOAI.textContent   = fmt(data.consultasOpenAIHoje);
+
+      renderIAs(data.ias || []);
+    }catch(e){
+      if (String(e && e.message).includes('AUTH_401')) {
+        setConn('err','token inválido');
+      } else {
+        setConn('err','fora do ar');
+      }
+    }
+  }
+  refresh();
+  setInterval(refresh, 3000);
+
+  // Fullscreen
+  document.getElementById('fsBtn').onclick = ()=>{
+    const el = document.documentElement;
+    if(!document.fullscreenElement){ el.requestFullscreen?.(); }
+    else{ document.exitFullscreen?.(); }
+  };
+</script>
+</body>
+</html>

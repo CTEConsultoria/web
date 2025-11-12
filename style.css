@@ -1,0 +1,394 @@
+/* =========================================================
+   CTE Consultoria — Tema Dark Cósmico
+   - Tipografia e cores consistentes
+   - Fundo animado com canvas (#particulas-bg)
+   - Cards com hover glow
+   - Carrossel estável em mobile (svh/dvh + aspect-ratio)
+   - Correções de seletores e responsividade
+   ========================================================= */
+
+/* ---------- Variáveis de tema ---------- */
+:root{
+  --cte-bg: #030b1e;
+  --cte-bg-2: #071127;
+  --cte-primary: #00d4ff;
+  --cte-accent: #7a00ff;
+  --cte-heading: #e6f0ff;
+  --cte-text: #e2e8f0;      /* texto claro padrão fora de .main */
+  --cte-muted: #94a3b8;
+  --cte-deep: #001530;
+  --cte-brand: #002147;
+}
+
+/* ---------- Reset básico ---------- */
+*{ box-sizing: border-box; }
+html, body{ margin:0; padding:0; }
+img{ max-width:100%; height:auto; display:block; }
+
+/* ---------- Base ---------- */
+body{
+  font-family: 'Open Sans', Arial, sans-serif;
+  color: var(--cte-text);
+  background:
+    radial-gradient(1200px 800px at 20% 10%, rgba(0,212,255,0.06), transparent 60%),
+    radial-gradient(1200px 800px at 80% 90%, rgba(122,0,255,0.06), transparent 60%),
+    var(--cte-bg);
+  min-height: 100vh;
+  line-height: 1.5;
+}
+
+/* Títulos padrão */
+h1, h2{
+  color: var(--cte-heading);
+  font-family: 'Orbitron', sans-serif;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  text-align: center;
+}
+h3{
+  font-family: 'Orbitron', sans-serif;
+  color: #cfe8ff;
+}
+
+/* Links em geral */
+a{ color: var(--cte-primary); text-decoration: none; }
+a:hover{ text-decoration: underline; }
+
+/* ---------- Cabeçalho (compacto) ---------- */
+.header{
+  background-color: #000b1a;
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 20px;        /* menos respiro vertical */
+  min-height: 64px;         /* altura visual do header */
+  position: relative;
+  z-index: 2;
+}
+
+/* Logo */
+.logo-container{
+  display: flex;
+  align-items: center;
+  padding: 0;
+  position: absolute;       /* tira do fluxo para o header ficar baixo */
+  left: 20px;
+  top: -16px;               /* ajuste fino: -24 a -8 */
+  pointer-events: none;     /* não bloqueia cliques do menu */
+}
+.logo{
+  height: 140px;
+  margin: 0;
+  padding: 0;
+  display: block;
+  transition: filter 0.3s ease-in-out, transform .2s ease;
+  pointer-events: auto;     /* logo continua clicável */
+}
+.logo:hover{ filter: drop-shadow(0 0 8px var(--cte-primary)); transform: translateY(-1px); }
+
+/* Menu */
+.menu{
+  display: flex;
+  gap: 20px;
+  font-weight: bold;
+  font-size: 16px;
+  margin-left: auto;        /* empurra para a direita */
+}
+.menu a{ color: white; text-decoration: none; padding: 10px 5px; }
+.menu a:hover{ text-decoration: underline; }
+.menu img.menu-btn{ max-height: 40px; height: auto; }
+
+/* Toggle menu mobile */
+.menu-toggle{ display: none; }
+
+/* ---------- Bloco principal (cards + textos internos) ---------- */
+.main{
+  /* ↓↓↓ degradê suavizado no primeiro stop ↓↓↓ */
+  background: linear-gradient(180deg, rgba(11,26,51,0.68), rgba(8,18,36,0.85) 60%, rgba(5,12,26,0.80));
+  padding: 30px;
+  border-radius: 12px;
+  box-shadow:
+    0 8px 16px rgba(0, 0, 0, 0.35),
+    0 0 18px rgba(0, 212, 255, 0.06) inset;
+  margin: 20px;
+}
+.main p{
+  color: #d8e2f1;            /* texto claro dentro de .main (corrige contraste) */
+  text-align: justify;
+  line-height: 1.7;
+  margin-bottom: 18px;
+}
+
+/* ---------- Sessão de serviços / cards ---------- */
+.servicos{ padding: 40px 20px; text-align: center; }
+
+/* Gradiente somente nos títulos DENTRO de .servicos (corrige seletor) */
+.servicos h1,
+.servicos h2{
+  background: linear-gradient(to right, #00d4ff, #7a00ff);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 32px;
+  margin-bottom: 30px;
+}
+
+/* Cards */
+.card-container{
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
+}
+.card{
+  background: linear-gradient(180deg, #0f1f3d, #0a1730 70%);
+  border: 1px solid rgba(0,212,255,.10);
+  border-radius: 12px;
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.35),
+    0 0 0 rgba(0,212,255,0);
+  padding: 20px;
+  width: min(320px, 92vw);
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color .25s ease;
+  cursor: default;
+}
+.card:hover{
+  transform: translateY(-8px);
+  border-color: rgba(0,212,255,.28);
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.45),
+    0 0 22px rgba(0,212,255,0.16);
+}
+.card h3{ font-size: 20px; margin-bottom: 10px; color: #d7ecff; }
+.card p{ font-size: 15px; line-height: 1.5; color: #c7d5ea; }
+
+/* ---------- Tipografia geral fora dos cards ---------- */
+h1, h2{ letter-spacing: 1px; }
+
+/* ---------- Rodapé ---------- */
+.footer{
+  background-color: var(--cte-brand);
+  color: white;
+  text-align: center;
+  padding: 14px 10px;
+  font-size: 14px;
+}
+.footer a{ color: #bfeaff; }
+.footer a:hover{ color: #e6f0ff; }
+
+/* ---------- Partículas / Cosmos BG ---------- */
+#particulas-bg{
+  position: fixed;
+  top: 0; left: 0;
+  z-index: -1;
+  width: 100vw; height: 100vh;
+  pointer-events: none;
+  background: transparent;
+}
+
+/* Linha separadora */
+.linha-personalizada{
+  border: none;
+  height: 2px;
+  background-color: var(--cte-brand);
+  margin: 40px 0;
+  width: 100%;
+}
+
+/* ---------- Páginas específicas ---------- */
+.solucao-container{
+  max-width: 1200px;
+  margin: 0 auto;
+  text-align: center;
+  padding: 40px 20px;
+}
+.solucao-container h1{
+  color: #cfe8ff;
+  font-size: clamp(28px, 4vw, 40px);
+  margin-bottom: 20px;
+}
+.solucao-container p{
+  font-size: 1.05em;
+  color: #d1def1;
+  margin-bottom: 18px;
+  text-align: justify;
+}
+.solucao-image{
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(0,212,255,.12);
+}
+
+/* ---------- Carrossel (Ágatha) — estável no mobile ---------- */
+.carousel-container{
+  width: min(1200px, 96vw);
+  /* usa svh/dvh com fallback pra iOS/Android */
+  height: clamp(320px, 68svh, 820px);
+  position: relative;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid rgba(0,212,255,.12);
+  box-shadow: 0 10px 40px rgba(0,0,0,.45), 0 0 24px rgba(0,212,255,.10) inset;
+  background:
+    radial-gradient(800px 500px at 20% 20%, rgba(0,212,255,.05), transparent 60%),
+    radial-gradient(700px 400px at 80% 80%, rgba(122,0,255,.05), transparent 60%),
+    rgba(0,0,0,.25);
+  aspect-ratio: 16 / 9; /* trava proporção e reduz “saltos” */
+}
+@supports (height: 100dvh){
+  .carousel-container{ height: clamp(320px, 70dvh, 820px); }
+}
+.carousel-slide{
+  display: flex;
+  height: 100%;
+  will-change: transform;
+  transform: translate3d(0,0,0);
+  transition: transform .6s ease;
+}
+.carousel-item{
+  position: relative;
+  min-width: 100%;
+  height: 100%;
+  flex: 0 0 100%;
+  contain: layout paint;
+}
+.carousel-item img{
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: transparent;
+  display: block;
+}
+.carousel-controls{
+  position: absolute;
+  inset: auto 0 12px 0;
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  z-index: 2;
+}
+.carousel-button{
+  background: rgba(0,0,0,.55);
+  border: 1px solid rgba(0,212,255,.35);
+  color: #e6f0ff;
+  padding: 10px 14px;
+  cursor: pointer;
+  border-radius: 10px;
+  font-weight: bold;
+  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.carousel-button:hover{
+  transform: translateY(-1px);
+  border-color: rgba(0,212,255,.65);
+  box-shadow: 0 0 16px rgba(0,212,255,.25);
+}
+.carousel-caption{
+  position: absolute;
+  bottom: 15px; left: 20px; right: 20px;
+  background: rgba(0, 0, 64, 0.6);
+  color: #fff;
+  padding: 12px 20px;
+  border-radius: 10px;
+  font-size: 1em;
+  font-weight: 600;
+  text-shadow: 1px 1px 3px #000;
+}
+
+/* ---------- Responsividade ---------- */
+@media (max-width: 1024px){
+  .logo{ height: 120px; }
+}
+@media (max-width: 768px){
+  .menu{ display: none; flex-direction: column; width: 100%; background:#03122a; }
+  .menu.show{ display: flex; }
+  .menu-toggle{ display: block; cursor: pointer; font-size: 24px; color: white; }
+  .main{ margin: 12px; padding: 22px; }
+  .logo{ height: 100px; }
+
+  /* volta o logo ao fluxo para evitar sobreposição no mobile */
+  .logo-container{ position: static; top: auto; left: auto; pointer-events: auto; }
+  .header{ padding: 6px 16px; min-height: unset; }
+}
+@media (max-width: 480px){
+  /* Se ainda “pular” em alguns devices, pode fixar altura do carrossel aqui */
+  /* .carousel-container{ height: 360px; } */
+}
+
+/* ---------- Acessibilidade & preferências ---------- */
+@media (prefers-reduced-motion: reduce){
+  .card,
+  .carousel-slide{ transition: none !important; }
+  .logo{ transition: none !important; }
+}
+
+/* ---------- Utilidades ---------- */
+.text-center{ text-align: center; }
+.mt-2{ margin-top: .5rem; }
+.mt-3{ margin-top: 1rem; }
+.mt-4{ margin-top: 1.5rem; }
+.mb-0{ margin-bottom: 0; }
+
+/* --- Remover a borda/halo externo dos botões de menu (imagens) --- */
+:root { --menu-btn-trim: 8px; } /* ajuste fino: 6px a 12px conforme a arte */
+
+.menu img.menu-btn{
+  display:block;
+  border-radius: 999px;                 /* fallback visual */
+  clip-path: inset(var(--menu-btn-trim) round 999px); /* recorte que tira o halo */
+}
+
+/* Fallback extra (Safari/variantes) usando máscara */
+@supports (-webkit-mask-image: linear-gradient(#000,#000)) {
+  .menu img.menu-btn{
+    -webkit-mask-image: radial-gradient(closest-side, #000 96%, transparent 100%);
+    -webkit-mask-size: 100% 100%;
+    -webkit-mask-repeat: no-repeat;
+  }
+
+
+/* ====== Brands: tamanho e centralização ====== */
+:root{
+  --brand-max-h: 56px;   /* altura das logos (ajuste fino: 48–60px) */
+  --brand-min-h: 120px;  /* altura mínima do card */
+  --brand-pad:   24px;   /* padding interno do card */
+}
+
+/* ====== Brands: tamanho e centralização (versão estável) ====== */
+:root{
+  --brand-max-h: 56px;   /* altura máxima das logos (48–60px fica top) */
+  --brand-min-h: 120px;  /* altura mínima do card */
+  --brand-pad:   24px;   /* padding interno do card */
+}
+
+.brand-logos .brand{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-height: var(--brand-min-h);
+  padding: var(--brand-pad);
+  text-align:center;            /* redundância benigna p/ alguns navegadores */
+}
+
+/* O SEGREDO: não fixa altura; usa max-height + max-width para evitar overflow */
+.brand-logos .brand img{
+  display:block;
+  max-height: var(--brand-max-h);
+  width:auto;
+  height:auto;
+  max-width:100%;               /* impede “estouro” horizontal */
+  object-fit:contain;           /* garante encaixe elegante */
+  margin:0 auto;
+}
+@media (max-width: 720px){
+  :root{
+    --brand-max-h: 48px;
+    --brand-min-h: 104px;
+  }
+}
+
+
+}

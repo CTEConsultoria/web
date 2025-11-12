@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 160" role="img" aria-label="Meta (placeholder light)">
+  <defs>
+    <style>
+      .frame { fill: none; stroke: #7dd3fc; stroke-width: 2; stroke-dasharray: 6 6; opacity:.9; }
+      .brand { fill: #EAF2FF; font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ubuntu,"Helvetica Neue",Arial,"Noto Sans",sans-serif; font-size: 28px; font-weight: 700; }
+      .hint  { fill: #B6D7FF; font-size: 13px; opacity:.85; }
+    </style>
+  </defs>
+  <rect class="frame" x="4" y="4" width="532" height="152" rx="12"/>
+  <g transform="translate(0,74.0)">
+    <text class="brand" x="270.0" y="0" text-anchor="middle" dominant-baseline="central">Meta</text>
+  </g>
+  <g transform="translate(0,142)">
+    <text class="hint" x="270.0" y="0" text-anchor="middle">PLACEHOLDER — substitua por SVG oficial de marca (reversed/white)</text>
+  </g>
+</svg>

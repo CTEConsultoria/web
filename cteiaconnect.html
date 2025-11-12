@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>PAINEL CTE CONSULTORIA • Universo v11</title>
+<style>
+  :root{
+    --bg:#080e14; --panel:#0c131c; --grid:#203854; --txt:#e6f2ff; --border:#5085b7;
+
+    /* paleta neon */
+    --atlas:#2ec4ff; --sion:#00ff88; --eon:#ffd34d; --lira:#ff6bd6;
+    --caio:#9d7cff;  --cec:#66ff66;  --bel:#ff9f43;
+    --node:#40aaff;  --windows:#53d2ff; --linux:#ffb167; --mssql:#ffd34d; --cte:#8cc6ff;
+
+    /* serviços (DC esquerda) */
+    --wpp:#24d366; --iis:#3ca3ff; --email:#ff6f61; --fastapi:#00d0b8; --asterisk:#ffa600;
+
+    /* Mundo Exterior */
+    --erp:#6ecbff; --meta:#00c2ff; --mercado:#00e091; --wa:#30e676; --voip:#caa6ff; --openai:#d15dff;
+
+    /* WWW */
+    --ring-www-a:#ff8a00; --ring-www-b:#ffd86b;
+  }
+
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--txt);
+    font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial;
+    overflow:hidden; /* universo em tela única */
+  }
+
+  /* grade */
+  .grid{ position:fixed; inset:0; pointer-events:none; opacity:.35;
+    background:
+      linear-gradient(var(--grid) 1px, transparent 1px) 0 0/100% 40px,
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0/50px 100%;
+  }
+
+  header{ height:62px; display:flex; align-items:center; justify-content:space-between; gap:16px;
+          padding:0 16px; background:#0a121c; border-bottom:1px solid #102337; }
+  header h1{ margin:0; font-size:19px }
+  .sub{ color:#cfe6ff; opacity:.9; font-size:14px }
+  .conn{ display:flex; align-items:center; gap:10px; font-weight:600; font-size:14px; }
+  .dot{ width:10px; height:10px; border-radius:50%; box-shadow:0 0 8px rgba(255,255,255,.35) }
+  .ok{ background:#10d86b } .off{ background:#888 } .err{ background:#ff5d5d }
+  .smallbtn{ height:28px; padding:0 10px; border-radius:8px; cursor:pointer;
+    border:1px solid #1a3a4d; color:#cfefff; background:linear-gradient(180deg,#0e2736,#0b1720);
+    font-weight:700; letter-spacing:.3px; }
+
+  .wrap{ height:calc(100vh - 62px); padding:14px; }
+  .card{ height:100%; background:var(--panel); border:1px solid #143049; border-radius:16px;
+         box-shadow: inset 0 0 0 1px rgba(87,240,255,.06), 0 10px 24px rgba(0,0,0,.35);
+         overflow:hidden; position:relative; }
+  .stage{ position:absolute; inset:10px; }
+  .btn{ position:absolute; right:12px; top:12px; height:34px; padding:0 14px; border-radius:10px; cursor:pointer;
+        border:1px solid #1a3a4d; color:#cfefff; background:linear-gradient(180deg,#0e2736,#0b1720);
+        font-weight:700; letter-spacing:.3px; z-index:4; }
+
+  /* ===== SVG ===== */
+  svg{ width:100%; height:100%; display:block }
+
+  .node{ fill:#0c131c; stroke:var(--border); stroke-width:2 }
+  .ring{ stroke-width:3; fill:none; filter:url(#glow-soft) }
+  .hub{ fill:#0c131c; stroke:var(--border); stroke-width:2; rx:10; ry:10 }
+  .dim{ opacity:.25 }
+
+  /* LINHAS FINAS (2px) neon */
+  .link{ fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; filter:url(#glow) }
+
+  /* labels por cima + halo */
+  .labels text{
+    fill:#e6f2ff; font:700 12px/1 ui-sans-serif,system-ui,Segoe UI;
+    paint-order:stroke fill; stroke:#0c131c; stroke-width:3px;
+    text-anchor:middle; dominant-baseline:middle; /* centralizados */
+  }
+
+  filter#glow > feGaussianBlur{ stdDeviation:2.5 }
+  filter#glow-soft > feGaussianBlur{ stdDeviation:2.2 }
+
+  /* ===== Canvas FX (atrás do SVG) ===== */
+  .fxCanvas{
+    position:absolute; inset:0;
+    pointer-events:none;    /* não intercepta cliques */
+    z-index:0;              /* atrás do SVG (que vem depois no DOM) */
+  }
+</style>
+</head>
+<body>
+  <div class="grid"></div>
+  <header>
+    <div style="display:flex; align-items:center; gap:16px;">
+      <h1>PAINEL CTE CONSULTORIA • Universo v11</h1>
+      <div class="sub" id="lastTs">linhas neon monitoradas por endpoint</div>
+    </div>
+    <div style="display:flex; align-items:center; gap:10px;">
+      <div class="conn"><span class="dot off" id="connDot"></span><span id="connText">conectando…</span></div>
+      <button class="smallbtn" id="keyBtn">CHAVE</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="card">
+      <button class="btn" id="fsBtn">TELA CHEIA</button>
+      <div class="stage">
+
+        <!-- Canvas de efeitos (fundo). Mantém o SVG por cima e intacto -->
+        <canvas id="fx" class="fxCanvas" aria-hidden="true"></canvas>
+
+        <svg viewBox="0 0 1200 640" preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <filter id="glow-soft" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 Z" fill="#b9f5ff"/>
+            </marker>
+            <radialGradient id="gradWWW" cx="50%" cy="50%" r="50%">
+              <stop offset="60%" stop-color="var(--ring-www-a)"/>
+              <stop offset="100%" stop-color="var(--ring-www-b)"/>
+            </radialGradient>
+          </defs>
+
+          <!-- =============================================================================
+               Áreas de galáxia (não desenhar moldura) – todas com tamanho equivalente
+               IA Connect  : x=820..1180 | y= 60..300
+               DataCenter  : x=820..1180 | y=340..580
+               Internet    : x=420.. 780 | y= 60..300 (TOPO)
+               MundoExterior: x= 60.. 420 | y= 60..300 (TOPO ESQ)
+          ============================================================================= -->
+
+          <!-- ====== Camadas globais (ordem de desenho) ====== -->
+          <g id="links-all"></g>        <!-- 1) linhas+setas -->
+          <g id="particles-all"></g>    <!-- 2) partículas/pulso -->
+          <g id="planets"><!-- 3) planetas/hubs (nós) -->
+
+            <!-- ===================== GALÁXIA CTE IA CONNECT ===================== -->
+            <g id="gal-ia">
+              <!-- Núcleo -->
+              <g id="core">
+                <circle id="coreCircle" cx="1000" cy="180" r="50" class="node"/>
+                <circle cx="1000" cy="180" r="68" class="ring" stroke="rgba(46,196,255,.22)"/>
+              </g>
+
+              <!-- Especiais (coluna à esquerda, espaçados e rótulo central) -->
+              <g id="p_atlas" transform="translate(880,120)"><circle r="18" class="node"/><circle r="22" class="ring" stroke="var(--atlas)"/></g>
+              <g id="p_sion"  transform="translate(880,155)"><circle r="18" class="node"/><circle r="22" class="ring" stroke="var(--sion)"/></g>
+              <g id="p_eon"   transform="translate(880,190)"><circle r="18" class="node"/><circle r="22" class="ring" stroke="var(--eon)"/></g>
+              <g id="p_lira"  transform="translate(880,225)"><circle r="18" class="node"/><circle r="22" class="ring" stroke="var(--lira)"/></g>
+
+              <!-- Serviço (coluna à direita) -->
+              <g id="p_caio"  transform="translate(1120,130)"><circle r="18" class="node"/><circle r="22" class="ring" stroke="var(--caio)"/></g>
+              <g id="p_cec"   transform="translate(1120,180)"><circle r="18" class="node"/><circle r="22" class="ring" stroke="var(--cec)"/></g>
+              <g id="p_bel"   transform="translate(1120,230)"><circle r="18" class="node"/><circle r="22" class="ring" stroke="var(--bel)"/></g>
+
+              <!-- Hub – Node (base da galáxia) -->
+              <g id="g_node" transform="translate(1000,290)">
+                <rect id="hubnode" class="hub" x="-64" y="-16" width="128" height="32"/>
+              </g>
+            </g>
+
+            <!-- ===================== GALÁXIA DATACENTER ===================== -->
+            <g id="gal-dc">
+              <!-- Windows topo / Linux base -->
+              <g id="p_windows" transform="translate(1000,400)">
+                <circle r="28" class="node"/><circle r="32" class="ring" stroke="var(--windows)"/>
+              </g>
+              <g id="p_linux"   transform="translate(1000,560)">
+                <circle r="28" class="node"/><circle r="32" class="ring" stroke="var(--linux)"/>
+              </g>
+
+              <!-- Satélites à direita -->
+              <g id="p_mssql" transform="translate(1160,390)">
+                <circle r="20" class="node"/><circle r="24" class="ring" stroke="var(--mssql)"/>
+              </g>
+              <g id="p_cte" transform="translate(1160,570)">
+                <circle r="20" class="node"/><circle r="24" class="ring" stroke="var(--cte)"/>
+              </g>
+
+              <!-- Coluna de serviços à esquerda -->
+              <g id="p_wpp"     transform="translate(840,370)"><circle r="16" class="node"/><circle r="20" class="ring" stroke="var(--wpp)"/></g>
+              <g id="p_iis"     transform="translate(840,420)"><circle r="16" class="node"/><circle r="20" class="ring" stroke="var(--iis)"/></g>
+              <g id="p_email"   transform="translate(840,470)"><circle r="16" class="node"/><circle r="20" class="ring" stroke="var(--email)"/></g>
+              <g id="p_fastapi" transform="translate(840,520)"><circle r="16" class="node"/><circle r="20" class="ring" stroke="var(--fastapi)"/></g>
+              <g id="p_aster"   transform="translate(840,570)"><circle r="16" class="node"/><circle r="20" class="ring" stroke="var(--asterisk)"/></g>
+            </g>
+
+            <!-- ===================== GALÁXIA INTERNET (TOPO) ===================== -->
+            <g id="gal-www">
+              <!-- WWW central no topo -->
+              <g id="p_www" transform="translate(600,140)">
+                <circle r="42" fill="none" stroke="url(#gradWWW)" stroke-width="14" filter="url(#glow)"/>
+                <circle r="28" fill="#000"/>
+              </g>
+              <!-- Hub: IP Connect (base da galáxia, abaixo do WWW) -->
+              <g id="g_ip" transform="translate(600,220)">
+                <rect id="ipconnect" class="hub" x="-64" y="-16" width="128" height="32"/>
+              </g>
+            </g>
+
+            <!-- ===================== GALÁXIA MUNDO EXTERIOR (TOPO ESQ) ===================== -->
+            <g id="gal-exterior">
+              <!-- USER canto superior esquerdo da galáxia -->
+              <g id="p_user" transform="translate(90,120)">
+                <circle r="18" class="node"/><circle r="22" class="ring" stroke="#9bd1ff"/>
+              </g>
+
+              <!-- Planetas distribuídos no topo/esquerda -->
+              <g id="p_erp"     transform="translate(240,130)"><circle r="16" class="node"/><circle r="20" class="ring" stroke="var(--erp)"/></g>
+              <g id="p_meta"    transform="translate(120,180)"><circle r="16" class="node"/><circle r="20" class="ring" stroke="var(--meta)"/></g>
+              <g id="p_mercado" transform="translate(240,180)"><circle r="16" class="node"/><circle r="20" class="ring" stroke="var(--mercado)"/></g>
+              <g id="p_whats"   transform="translate(120,230)"><circle r="16" class="node"/><circle r="20" class="ring" stroke="var(--wa)"/></g>
+              <g id="p_voip"    transform="translate(240,230)"><circle r="16" class="node"/><circle r="20" class="ring" stroke="var(--voip)"/></g>
+              <g id="p_openai"  transform="translate(370,230)"><circle r="16" class="node"/><circle r="20" class="ring" stroke="var(--openai)"/></g>
+            </g>
+
+          </g><!-- /planets -->
+
+          <!-- 4) labels globais por cima de tudo (centralizados) -->
+          <g id="labels-all" class="labels">
+            <!-- IA Connect -->
+            <text x="1000" y="182">CTE IA Connect</text>
+            <text x="880"  y="120">Atlas</text>
+            <text x="880"  y="155">Sión</text>
+            <text x="880"  y="190">Éon</text>
+            <text x="880"  y="225">Líra</text>
+            <text x="1120" y="130">Caio</text>
+            <text x="1120" y="180">CecílIA</text>
+            <text x="1120" y="230">Bel</text>
+            <text x="1000" y="292">Hub – Node</text>
+
+            <!-- DataCenter -->
+            <text x="1000" y="402">Windows</text>
+            <text x="1000" y="562">Linux</text>
+            <text x="1160" y="392">MS SQL Server</text>
+            <text x="1160" y="572">CTE</text>
+            <text x="840"  y="372">WppConnect</text>
+            <text x="840"  y="422">IIS</text>
+            <text x="840"  y="472">eMail</text>
+            <text x="840"  y="522">FastAPI</text>
+            <text x="840"  y="572">Asterisk</text>
+
+            <!-- WWW + IP Connect -->
+            <text x="600" y="144">WWW</text>
+            <text x="600" y="223">IP Connect</text>
+
+            <!-- Mundo Exterior -->
+            <text x="90"  y="122">User</text>
+            <text x="240" y="132">ERP</text>
+            <text x="120" y="182">Meta API WAB</text>
+            <text x="240" y="182">MercadoPago</text>
+            <text x="120" y="232">WhatsApp</text>
+            <text x="240" y="232">VoIP</text>
+            <text x="370" y="232">OpenAI</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ===== Helpers ===== */
+const $ = sel => document.querySelector(sel);
+const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const toRad = d => d*Math.PI/180;
+function qPath(x1,y1,x2,y2,cx,cy){ return `M${x1},${y1} Q${cx},${cy} ${x2},${y2}`; }
+function mat(el){ return el.transform.baseVal.getItem(0).matrix; }
+function addPath(layer, id, d, color, arrow=true){
+  const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+  p.setAttribute('id', id); p.setAttribute('class','link');
+  if(arrow) p.setAttribute('marker-end','url(#arrow)');
+  p.setAttribute('stroke', color); p.setAttribute('d', d); layer.appendChild(p);
+  return id;
+}
+function addParticlesForPath(layer, pathId, color, count=3, phase=0){
+  const path=document.getElementById(pathId); if(!path) return;
+  const len=path.getTotalLength();
+  for(let k=0;k<count;k++){
+    const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('r',3.2); c.setAttribute('fill',color); c.style.filter='url(#glow)';
+    layer.appendChild(c);
+    particles.push({c,path,len,t:(phase+k*0.18)%1});
+  }
+}
+
+/* ===== Camadas globais ===== */
+const linksAll = document.getElementById('links-all');
+const partsAll = document.getElementById('particles-all');
+
+/* ================= IA CONNECT: rotas (planetas -> núcleo) ================= */
+const CX=1000, CY=180, R=50, rSmall=18, curvePad=70;
+const leftPlanets = [
+  ['atlas',880,120,'--atlas',170],
+  ['sion', 880,155,'--sion', 150],
+  ['eon',  880,190,'--eon',  130],
+  ['lira', 880,225,'--lira', 110],
+];
+const rightPlanets = [
+  ['caio',1120,130,'--caio', 10],
+  ['cec', 1120,180,'--cec',  30],
+  ['bel', 1120,230,'--bel',  50],
+];
+
+function connectPlanetToCore(px,py,side,angleDeg,colorVar,id){
+  const startX = (side==='left') ? (px + rSmall) : (px - rSmall);
+  const startY = py;
+  const ang = toRad(angleDeg);
+  const endX = CX + R*Math.cos(ang);
+  const endY = CY + R*Math.sin(ang);
+  const ctrlX = (side==='left') ? (endX-curvePad) : (endX+curvePad);
+  const ctrlY = endY;
+  return addPath(linksAll, id, qPath(startX,startY,endX,endY,ctrlX,ctrlY), cssVar(colorVar));
+}
+leftPlanets .forEach(([k,x,y,c,ang]) => connectPlanetToCore(x,y,'left', ang, c, 'ln_'+k));
+rightPlanets.forEach(([k,x,y,c,ang]) => connectPlanetToCore(x,y,'right',ang, c, 'ln_'+k));
+
+/* Núcleo -> Hub Node */
+{
+  const mn = mat(document.getElementById('g_node'));
+  const hubTop = {x: mn.e, y: mn.f - 16};
+  const endX = CX, endY = CY + R; // saída pela base do núcleo
+  addPath(linksAll,'ln_core_hub', qPath(endX,endY, hubTop.x,hubTop.y, CX, (endY+hubTop.y)/2), cssVar('--node'));
+}
+
+/* ================= DATA CENTER: rotas ================= */
+const mw = mat(document.getElementById('p_windows'));
+const ml = mat(document.getElementById('p_linux'));
+const ms = mat(document.getElementById('p_mssql'));
+const ct = mat(document.getElementById('p_cte'));
+const wpp= mat(document.getElementById('p_wpp'));
+const iis= mat(document.getElementById('p_iis'));
+const eml= mat(document.getElementById('p_email'));
+const fap= mat(document.getElementById('p_fastapi'));
+const ast= mat(document.getElementById('p_aster'));
+
+/* Hub Node -> Windows */
+{
+  const mn = mat(document.getElementById('g_node'));
+  const start = {x: mn.e, y: mn.f + 16};
+  addPath(linksAll, 'ln_hub_win', qPath(start.x,start.y, mw.e, mw.f-28, 1040, 340), cssVar('--node'));
+}
+
+/* Linux -> Windows */
+addPath(linksAll, 'ln_linux_win', qPath(ml.e, ml.f-28, mw.e, mw.f+22, ml.e-60, (ml.f+mw.f)/2), cssVar('--linux'));
+
+/* MSSQL -> Windows */
+addPath(linksAll, 'ln_mssql_win', qPath(ms.e-20, ms.f, mw.e+26, mw.f-6, ms.e-60, ms.f-10), cssVar('--mssql'));
+
+/* CTE -> Linux e CTE -> Windows */
+addPath(linksAll, 'ln_cte_linux', qPath(ct.e-20, ct.f, ml.e+26, ml.f-6, ct.e+40, (ct.f+ml.f)/2), cssVar('--cte'));
+addPath(linksAll, 'ln_cte_win',   qPath(ct.e-20, ct.f, mw.e+26, mw.f+6, ct.e+40, (ct.f+mw.f)/2), cssVar('--cte'));
+
+/* Serviços (direções conforme especificação dentro do DC) */
+addPath(linksAll,'ln_wpp_win',   qPath(wpp.e+16, wpp.f, mw.e-28, mw.f-6,  wpp.e+110, wpp.f-18), cssVar('--wpp'));
+addPath(linksAll,'ln_win_iis',   qPath(mw.e-26, mw.f+6, iis.e+16, iis.f,  mw.e-120, (mw.f+iis.f)/2), cssVar('--windows'));
+addPath(linksAll,'ln_win_email', qPath(mw.e-26, mw.f+6, eml.e+16, eml.f,  mw.e-120, (mw.f+eml.f)/2), cssVar('--windows'));
+addPath(linksAll,'ln_linux_fast',qPath(ml.e-26, ml.f+6, fap.e+16, fap.f,  ml.e-120, (ml.f+fap.f)/2), cssVar('--linux'));
+addPath(linksAll,'ln_linux_aster',qPath(ml.e-26, ml.f+6, ast.e+16, ast.f, ml.e-120, (ml.f+ast.f)/2), cssVar('--linux'));
+
+/* ================= INTERNET + MUNDO EXTERIOR (TOPO) ================= */
+const WWWCX = 600, WWWCY = 140, WWWR_OUT = 42 + 7; // anel 42 com stroke 14 (metade=7)
+
+/* helper: achar ponto no anel WWW direção a (x,y) e no planeta */
+function endpointsWWWTo(x,y, planetRadius=16){
+  const dx = x - WWWCX, dy = y - WWWCY;
+  const ang = Math.atan2(dy, dx);
+  const startX = WWWCX + (WWWR_OUT+6)*Math.cos(ang);
+  const startY = WWWCY + (WWWR_OUT+6)*Math.sin(ang);
+  const endX   = x - planetRadius*Math.cos(ang);
+  const endY   = y - planetRadius*Math.sin(ang);
+  const ctrlX = WWWCX + 120*Math.cos(ang);
+  const ctrlY = WWWCY + 120*Math.sin(ang);
+  return {startX,startY,endX,endY,ctrlX,ctrlY};
+}
+
+/* WWW <-> IP CONNECT (vertical, pontilhado visual é no estilo do link – aqui normal com partículas) */
+{
+  const mip = mat(document.getElementById('g_ip'));
+  // WWW -> IP
+  addPath(linksAll, 'ln_www_ip', qPath(WWWCX, WWWCY+WWWR_OUT-7, mip.e, mip.f-16, WWWCX, (WWWCY+mip.f)/2-10), cssVar('--windows'));
+  // IP -> WWW (retorno)
+  addPath(linksAll, 'ln_ip_www', qPath(mip.e, mip.f+16, WWWCX, WWWCY+10, WWWCX, (WWWCY+mip.f)/2+10), cssVar('--windows'));
+}
+
+/* DC -> IP CONNECT (começam na LADO ESQUERDO dos nós e chegam na BASE do IP) */
+function dcToIP(m, colorVar, id, pr=16){
+  const ip = mat(document.getElementById('g_ip'));
+  const startX = m.e - pr;           // lado esquerdo do planeta do DC
+  const startY = m.f;
+  const endX   = ip.e;               // centro da base do IP
+  const endY   = ip.f + 16;
+  const ctrlX  = (startX + endX)/2 - 40;  // curva suave evitando rótulos
+  const ctrlY  = (startY + endY)/2 + 40;
+  addPath(linksAll, id, qPath(startX,startY, endX,endY, ctrlX,ctrlY), cssVar(colorVar));
+}
+dcToIP(wpp,'--wpp','ln_wpp_ip');
+dcToIP(iis,'--iis','ln_iis_ip');
+dcToIP(fap,'--fastapi','ln_fastapi_ip');
+dcToIP(ast,'--asterisk','ln_aster_ip');
+
+/* IP Connect -> eMail (saída do IP para o eMail) */
+{
+  const ip = mat(document.getElementById('g_ip'));
+  addPath(linksAll, 'ln_ip_email', qPath(ip.e, ip.f+16, eml.e+16, eml.f, ip.e-80, (ip.f+eml.f)/2), cssVar('--email'));
+}
+
+/* User -> WWW */
+{
+  const mu = mat(document.getElementById('p_user'));
+  const dx = WWWCX - mu.e, dy = WWWCY - mu.f;
+  const ang = Math.atan2(dy, dx);
+  const endX = WWWCX + (WWWR_OUT+2)*Math.cos(ang);
+  const endY = WWWCY + (WWWR_OUT+2)*Math.sin(ang);
+  addPath(linksAll, 'ln_user_www', qPath(mu.e+18*Math.cos(ang), mu.f+18*Math.sin(ang), endX, endY, (mu.e+WWWCX)/2, mu.f-30), '#9bd1ff');
+}
+
+/* WWW -> Exterior (ERP, Meta, Mercado, Whats, VoIP, OpenAI) */
+[
+  ['erp',     mat(document.getElementById('p_erp')),     '--erp'],
+  ['meta',    mat(document.getElementById('p_meta')),    '--meta'],
+  ['mercado', mat(document.getElementById('p_mercado')), '--mercado'],
+  ['whats',   mat(document.getElementById('p_whats')),   '--wa'],
+  ['voip',    mat(document.getElementById('p_voip')),    '--voip'],
+  ['openai',  mat(document.getElementById('p_openai')),  '--openai'],
+].forEach(([k,m,c])=>{
+  const {startX,startY,endX,endY,ctrlX,ctrlY} = endpointsWWWTo(m.e,m.f,16);
+  addPath(linksAll, 'ln_www_'+k, qPath(startX,startY,endX,endY,ctrlX,ctrlY), cssVar(c));
+});
+
+/* ================= Partículas (pulso) ================= */
+const particles=[];
+
+/* IA Connect */
+['atlas','sion','eon','lira','caio','cec','bel'].forEach((id,i)=>{
+  addParticlesForPath(partsAll, 'ln_'+id, cssVar('--'+id), 3, .06*i);
+});
+addParticlesForPath(partsAll, 'ln_core_hub', cssVar('--node'), 3, .2);
+
+/* DataCenter */
+[
+  'ln_hub_win','ln_linux_win','ln_mssql_win','ln_cte_linux','ln_cte_win',
+  'ln_wpp_win','ln_win_iis','ln_win_email','ln_linux_fast','ln_linux_aster'
+].forEach((pid,i)=>{
+  const colorMap={
+    ln_hub_win:'--node', ln_linux_win:'--linux', ln_mssql_win:'--mssql',
+    ln_cte_linux:'--cte', ln_cte_win:'--cte',
+    ln_wpp_win:'--wpp', ln_win_iis:'--windows', ln_win_email:'--windows',
+    ln_linux_fast:'--linux', ln_linux_aster:'--linux'
+  };
+  addParticlesForPath(partsAll, pid, cssVar(colorMap[pid]), 3, .08*i);
+});
+
+/* WWW + Mundo Exterior */
+['erp','meta','mercado','whats','voip','openai'].forEach((k,i)=>{
+  const col = {'erp':'--erp','meta':'--meta','mercado':'--mercado','whats':'--wa','voip':'--voip','openai':'--openai'}[k];
+  addParticlesForPath(partsAll, 'ln_www_'+k, cssVar(col), 3, .1*i);
+});
+addParticlesForPath(partsAll, 'ln_user_www', '#9bd1ff', 3, .3);
+
+/* DC <-> IP novas */
+addParticlesForPath(partsAll, 'ln_www_ip', cssVar('--windows'), 3, .22);
+addParticlesForPath(partsAll, 'ln_ip_www', cssVar('--windows'), 3, .26);
+addParticlesForPath(partsAll, 'ln_wpp_ip', cssVar('--wpp'), 3, .12);
+addParticlesForPath(partsAll, 'ln_iis_ip', cssVar('--iis'), 3, .14);
+addParticlesForPath(partsAll, 'ln_fastapi_ip', cssVar('--fastapi'), 3, .16);
+addParticlesForPath(partsAll, 'ln_aster_ip', cssVar('--asterisk'), 3, .18);
+addParticlesForPath(partsAll, 'ln_ip_email', cssVar('--email'), 3, .2);
+
+/* animação */
+(function tick(){
+  for(const p of particles){
+    p.t=(p.t+0.0048)%1; const d=p.len*p.t, pt=p.path.getPointAtLength(d);
+    p.c.setAttribute('cx', pt.x); p.c.setAttribute('cy', pt.y);
+  }
+  requestAnimationFrame(tick);
+})();
+
+/* ===== Monitoramento (endpoints) ===== */
+const DEFAULT_CONNECT_KEY='5f7d3b49-8b6c-4f52-94a2-9f1f3b7b21e1';
+const ORIGIN='Universe_V11_AllLayers';
+const BASES=['/connect', (location.protocol + '//' + location.hostname + ':9000')];
+
+const elConnDot=document.getElementById('connDot');
+const elConnText=document.getElementById('connText');
+const elLastTs=document.getElementById('lastTs');
+
+function getQueryParam(n){ return new URLSearchParams(location.search).get(n); }
+function getToken(){ const u=getQueryParam('key'); if(u){localStorage.setItem('cte_connect_key',u); return u.trim();}
+  return (localStorage.getItem('cte_connect_key')||DEFAULT_CONNECT_KEY||'').trim(); }
+function setToken(v){ const k=String(v||'').trim(); if(k){localStorage.setItem('cte_connect_key',k);} else {localStorage.removeItem('cte_connect_key');} return k; }
+document.getElementById('keyBtn').onclick=()=>{ const cur=getToken(); const v=prompt('Informe a CONNECT_KEY:',cur); if(v!==null){ setToken(v); refresh(); } };
+
+function setConn(state,msg){ elConnDot.classList.remove('ok','off','err'); elConnDot.classList.add(state); elConnText.textContent=msg; }
+
+async function fetchFirstOk(path){
+  const key=getToken();
+  for(const b of BASES){
+    try{
+      const r=await fetch(b+path,{cache:'no-store',headers:{'X-Connect-Key':key,'X-Origin':ORIGIN}});
+      if(r.status===401) throw new Error('AUTH_401');
+      if(r.ok) return await r.json();
+    }catch(e){ if(String(e?.message).includes('AUTH_401')) throw e; }
+  }
+  throw new Error('NO_ENDPOINTS');
+}
+
+function dim(selectorOrEl, on){
+  const el = (typeof selectorOrEl==='string') ? document.querySelector(selectorOrEl) : selectorOrEl;
+  if(el) el.classList.toggle('dim', on);
+}
+
+/* mapa de watch */
+const WATCH = [
+  /* IA Connect */
+  {id:'atlas',  ring:'#p_atlas .ring',   paths:['#ln_atlas']},
+  {id:'sion',   ring:'#p_sion .ring',    paths:['#ln_sion']},
+  {id:'eon',    ring:'#p_eon .ring',     paths:['#ln_eon']},
+  {id:'lira',   ring:'#p_lira .ring',    paths:['#ln_lira']},
+  {id:'caio',   ring:'#p_caio .ring',    paths:['#ln_caio']},
+  {id:'cec',    ring:'#p_cec .ring',     paths:['#ln_cec']},
+  {id:'bel',    ring:'#p_bel .ring',     paths:['#ln_bel']},
+  {id:'hubnode',ring:'#hubnode',         paths:['#ln_core_hub','#ln_hub_win']},
+
+  /* DataCenter */
+  {id:'windows',ring:'#p_windows .ring', paths:['#ln_linux_win','#ln_mssql_win','#ln_cte_win','#ln_wpp_win','#ln_win_iis','#ln_win_email']},
+  {id:'linux',  ring:'#p_linux .ring',   paths:['#ln_linux_win','#ln_linux_fast','#ln_linux_aster','#ln_cte_linux']},
+  {id:'mssql',  ring:'#p_mssql .ring',   paths:['#ln_mssql_win']},
+  {id:'cte',    ring:'#p_cte .ring',     paths:['#ln_cte_win','#ln_cte_linux']},
+  {id:'wpp',     ring:'#p_wpp .ring',     paths:['#ln_wpp_win','#ln_wpp_ip']},
+  {id:'iis',     ring:'#p_iis .ring',     paths:['#ln_win_iis','#ln_iis_ip']},
+  {id:'email',   ring:'#p_email .ring',   paths:['#ln_win_email','#ln_ip_email']},
+  {id:'fastapi', ring:'#p_fastapi .ring', paths:['#ln_linux_fast','#ln_fastapi_ip']},
+  {id:'asterisk',ring:'#p_aster .ring',   paths:['#ln_linux_aster','#ln_aster_ip']},
+
+  /* Internet / Mundo Exterior */
+  {id:'www',    ring:'#p_www',            paths:['#ln_www_erp','#ln_www_meta','#ln_www_mercado','#ln_www_whats','#ln_www_voip','#ln_www_openai','#ln_user_www','#ln_www_ip','#ln_ip_www']},
+  {id:'ipconnect', ring:'#ipconnect',     paths:['#ln_www_ip','#ln_ip_www','#ln_wpp_ip','#ln_iis_ip','#ln_fastapi_ip','#ln_aster_ip','#ln_ip_email']},
+  {id:'user',   ring:'#p_user .ring',     paths:['#ln_user_www']},
+  {id:'erp',    ring:'#p_erp .ring',      paths:['#ln_www_erp']},
+  {id:'meta',   ring:'#p_meta .ring',     paths:['#ln_www_meta']},
+  {id:'mercadopago', ring:'#p_mercado .ring', paths:['#ln_www_mercado']},
+  {id:'whatsapp',    ring:'#p_whats .ring',   paths:['#ln_www_whats']},
+  {id:'voip',   ring:'#p_voip .ring',     paths:['#ln_www_voip']},
+  {id:'openai', ring:'#p_openai .ring',   paths:['#ln_www_openai']},
+];
+
+function setOnline(w, online){
+  dim(w.ring, !online);
+  (w.paths||[]).forEach(sel=>dim(sel, !online));
+}
+
+async function refresh(){
+  try{
+    try{
+      const m=await fetchFirstOk('/api/metrics');
+      elLastTs.textContent='Atualizado: '+new Date(m.ts).toLocaleTimeString('pt-BR');
+    }catch(_){}
+    for(const w of WATCH){
+      try{
+        const r=await fetchFirstOk('/api/health/'+w.id);
+        setOnline(w, !!r.online);
+      }catch(e){ setOnline(w,false); }
+    }
+    setConn('ok','conectado');
+  }catch(e){
+    setConn('err', String(e?.message).includes('AUTH_401')?'token inválido':'fora do ar');
+    WATCH.forEach(w=>setOnline(w,false));
+  }
+}
+refresh(); setInterval(refresh, 5000);
+
+/* ===== Tela cheia ===== */
+document.getElementById('fsBtn').onclick=()=>{
+  const el=document.documentElement;
+  if(!document.fullscreenElement){ el.requestFullscreen?.(); } else { document.exitFullscreen?.(); }
+};
+</script>
+
+<!-- ==================== FX Canvas (estrelas + cometas + glow WWW) ==================== -->
+<script>
+(() => {
+  const stage = document.querySelector('.stage');
+  const cvs   = document.getElementById('fx');
+  if(!stage || !cvs) return;
+
+  const ctx = cvs.getContext('2d');
+  let w=0, h=0, dpr=1, stars=[], comets=[], mouse={x:0,y:0};
+
+  function resize(){
+    const r = stage.getBoundingClientRect();
+    dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    w = Math.max(1, Math.floor(r.width));
+    h = Math.max(1, Math.floor(r.height));
+    cvs.width  = Math.floor(w * dpr);
+    cvs.height = Math.floor(h * dpr);
+    cvs.style.width  = w + 'px';
+    cvs.style.height = h + 'px';
+    seedStars();
+  }
+
+  function seedStars(){
+    const layers = [
+      {count: Math.round((w*h)/25000), size:[0.6,1.1], speed:0.03},
+      {count: Math.round((w*h)/40000), size:[0.9,1.6], speed:0.06},
+      {count: Math.round((w*h)/70000), size:[1.2,2.1], speed:0.10},
+    ];
+    stars = [];
+    for(const L of layers){
+      for(let i=0;i<L.count;i++){
+        stars.push({
+          x: Math.random()*w, y: Math.random()*h,
+          z: L.speed,
+          r: L.size[0] + Math.random()*(L.size[1]-L.size[0]),
+          a0: 0.35 + Math.random()*0.45,
+          twF: 0.6 + Math.random()*1.2,
+          twP: Math.random()*Math.PI*2
+        });
+      }
+    }
+  }
+
+  function centerOf(sel){
+    const el = document.querySelector(sel);
+    if(!el) return null;
+    const rs = el.getBoundingClientRect();
+    const rt = stage.getBoundingClientRect();
+    return { x: ((rs.left+rs.right)/2 - rt.left)*dpr, y: ((rs.top+rs.bottom)/2 - rt.top)*dpr };
+  }
+
+  function spawnComet(){
+    const side = Math.random()<0.5 ? 'L' : 'R';
+    const y = (0.15 + Math.random()*0.6)*h*dpr;
+    const x = side==='L' ? -80*dpr : (w+80)*dpr;
+    const vx = side==='L' ? (1.5 + Math.random()*1.5)*dpr : -(1.5 + Math.random()*1.5)*dpr;
+    const vy = (Math.random()*0.4 - 0.2)*dpr;
+    comets.push({x:x, y:y, vx:vx, vy:vy, life: 1.0});
+    if(comets.length>2) comets.shift();
+  }
+  setInterval(()=>{ if(Math.random()<0.45) spawnComet(); }, 7000);
+
+  stage.addEventListener('mousemove', e=>{
+    const r = stage.getBoundingClientRect();
+    mouse.x = (e.clientX - r.left)/r.width - 0.5;
+    mouse.y = (e.clientY - r.top )/r.height - 0.5;
+  });
+
+  function draw(){
+    ctx.clearRect(0,0,cvs.width,cvs.height);
+
+    // estrelas
+    for(const s of stars){
+      const px = (s.x*dpr) + mouse.x*10*s.z;
+      const py = (s.y*dpr) + mouse.y*10*s.z;
+      s.twP = (s.twP||0) + 0.02 + s.z*0.2;
+      const a = Math.max(0, Math.min(1, s.a0 + Math.sin(s.twP)*0.25));
+      ctx.globalAlpha = a;
+      ctx.fillStyle = '#bfe9ff';
+      ctx.beginPath(); ctx.arc(px, py, s.r*dpr, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // glow WWW
+    const cWWW = centerOf('#p_www');
+    if(cWWW){
+      const gR = 120*dpr, iR = 24*dpr;
+      const grad = ctx.createRadialGradient(cWWW.x, cWWW.y, iR, cWWW.x, cWWW.y, gR);
+      grad.addColorStop(0, 'rgba(255,200,120,0.09)');
+      grad.addColorStop(1, 'rgba(255,200,120,0.00)');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(cWWW.x, cWWW.y, gR, 0, Math.PI*2); ctx.fill();
+    }
+
+    // cometas
+    for(const c of comets){
+      c.x += c.vx; c.y += c.vy; c.life *= 0.996;
+      ctx.globalAlpha = Math.max(0, Math.min(1, c.life));
+      const grad = ctx.createLinearGradient(c.x, c.y, c.x - c.vx*24, c.y - c.vy*24);
+      grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+      grad.addColorStop(1, 'rgba(255,255,255,0.0)');
+      ctx.strokeStyle = grad; ctx.lineWidth = 2*dpr; ctx.lineCap='round';
+      ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(c.x - c.vx*24, c.y - c.vy*24); ctx.stroke();
+    }
+    comets = comets.filter(c => c.life>0.08 && c.x>-200*dpr && c.x< (w+200)*dpr && c.y>-200*dpr && c.y<(h+200)*dpr);
+
+    requestAnimationFrame(draw);
+  }
+
+  resize();
+  window.addEventListener('resize', resize, {passive:true});
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
